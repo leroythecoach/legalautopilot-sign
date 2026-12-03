@@ -53,6 +53,7 @@
       <h1 id="kantoornaam"></h1>
       <p>Hieronder staan uw documenten.</p>
       <div id="docs"></div>
+      <div id="betaal"></div>
       <div class="ok" id="lijstmelding"></div>
     </section>
 
@@ -99,14 +100,24 @@
     api({ actie: 'open' }).then(function (r) {
       $('open').disabled = false;
       if (!r.ok) { $('poortfout').textContent = r.fout; return; }
-      kantoor = r.kantoor; $('kantoornaam').textContent = r.kantoor; lijst(r.documenten); toon('lijst');
+      kantoor = r.kantoor; $('kantoornaam').textContent = r.kantoor; lijst(r.documenten, r); toon('lijst');
     }).catch(function () { $('open').disabled = false; $('poortfout').textContent = 'Geen verbinding. Probeer het opnieuw.'; });
   }
   $('open').onclick = openen;
   $('ww').addEventListener('keydown', function (e) { if (e.key === 'Enter') { openen(); } });
 
-  function lijst(docs) {
+  function lijst(docs, r) {
     var box = $('docs'); box.innerHTML = '';
+    var bb = $('betaal'); bb.innerHTML = '';
+    if (r && r.betaalpakket) {
+      var bx = document.createElement('div'); bx.className = 'doc';
+      var bt = document.createElement('div'); bt.innerHTML = '<b></b><small></small>';
+      bt.firstChild.textContent = 'Betalen: ' + r.betaalpakket;
+      bt.lastChild.textContent = r.betaallink ? 'Veilig betalen met kaart, Apple Pay of Link. Een kortingscode vult u op de betaalpagina in.' : 'Beschikbaar nadat u de verwerkersovereenkomst hebt ondertekend.';
+      bx.appendChild(bt);
+      if (r.betaallink) { var ba = document.createElement('a'); ba.className = 'btn'; ba.style.marginTop = '0'; ba.textContent = 'Naar betalen'; ba.href = r.betaallink; ba.rel = 'noopener'; bx.appendChild(ba); }
+      bb.appendChild(bx);
+    }
     docs.forEach(function (d) {
       var rij = document.createElement('div'); rij.className = 'doc';
       var t = document.createElement('div');
@@ -171,7 +182,7 @@
     api({ actie: 'teken', docId: huidig.id, naam: $('naam').value, functie: $('functie').value, akkoord: true, handtekening: cv.toDataURL('image/png'), ua: navigator.userAgent, tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || '') })
       .then(function (r) {
         if (!r.ok) { fout.textContent = r.fout; $('verstuur').disabled = false; return; }
-        return api({ actie: 'open' }).then(function (o) { lijst(o.documenten); $('lijstmelding').textContent = r.melding; toon('lijst'); });
+        return api({ actie: 'open' }).then(function (o) { lijst(o.documenten, o); $('lijstmelding').textContent = r.melding; toon('lijst'); });
       }).catch(function () { fout.textContent = 'Geen verbinding. Probeer het opnieuw.'; $('verstuur').disabled = false; });
   };
 })();
