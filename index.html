@@ -162,11 +162,19 @@
   ['pointerup', 'pointercancel'].forEach(function (n) { cv.addEventListener(n, function () { tekent = false; }); });
   $('wis').onclick = maat;
 
+  var dpaHash = '';
+  function sha256(t) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  }
   function start(d) {
     huidig = d; $('docnaam').textContent = d.naam; $('tekenfout').textContent = '';
     $('naam').value = ''; $('functie').value = ''; $('akkoord').checked = false; $('verstuur').disabled = false;
     toon('teken'); maat();
-    fetch(DPA_URL).then(function (r) { return r.text(); }).then(function (h) {
+    dpaHash = '';
+    fetch(DPA_URL, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (h) {
+      sha256(h).then(function (x) { dpaHash = x; });
       var doc = new DOMParser().parseFromString(h, 'text/html'), l = doc.querySelector('.legal');
       $('doctekst').innerHTML = l ? l.innerHTML : 'De overeenkomst kon niet worden geladen. Probeer het opnieuw.';
     }).catch(function () { $('doctekst').textContent = 'De overeenkomst kon niet worden geladen. Probeer het opnieuw.'; });
@@ -176,10 +184,11 @@
   $('verstuur').onclick = function () {
     var fout = $('tekenfout'); fout.textContent = '';
     if ($('naam').value.trim().length < 2 || $('functie').value.trim().length < 2) { fout.textContent = 'Vul uw naam en functie in.'; return; }
+    if (!dpaHash) { fout.textContent = 'De overeenkomst is nog niet volledig geladen. Wacht even of laad de pagina opnieuw.'; return; }
     if (!getekend) { fout.textContent = 'Zet uw handtekening in het tekenvak.'; return; }
     if (!$('akkoord').checked) { fout.textContent = 'Bevestig dat u de overeenkomst hebt gelezen en bevoegd bent.'; return; }
     $('verstuur').disabled = true; fout.textContent = 'Bezig met ondertekenen...';
-    api({ actie: 'teken', docId: huidig.id, naam: $('naam').value, functie: $('functie').value, akkoord: true, handtekening: cv.toDataURL('image/png'), ua: navigator.userAgent, tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || '') })
+    api({ actie: 'teken', docId: huidig.id, naam: $('naam').value, functie: $('functie').value, akkoord: true, dpaHash: dpaHash, handtekening: cv.toDataURL('image/png'), ua: navigator.userAgent, tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || '') })
       .then(function (r) {
         if (!r.ok) { fout.textContent = r.fout; $('verstuur').disabled = false; return; }
         return api({ actie: 'open' }).then(function (o) { lijst(o.documenten, o); $('lijstmelding').textContent = r.melding; toon('lijst'); });
